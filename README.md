@@ -161,10 +161,24 @@ Antes de comenzar cualquier tarea nueva:
 Todo aprendizaje nuevo debe registrarse en la skill correspondiente para evitar perder conocimiento y permitir su reutilización por futuras sesiones de trabajo, GitHub Copilot, M365 Copilot o cualquier otra herramienta de IA utilizada por el equipo.
 
 
-## Regla: ubicacion unica para editar skills
+## Regla: ubicación única y sin copias
 
-- Todo cambio a una skill (SKILL.md, scripts o ejemplos) se hace SIEMPRE en `C:\Users\Admin0e2edd3f30\source\repos\d365fo\skills\<skill>\`.
-- No editar las copias dentro de otras soluciones (por ejemplo `GRW_DDF_6505\d365fo\skills`); son solo de lectura y se actualizan copiando desde este repositorio.
-- Despues de editar, ejecutar `Sync-Skill.ps1` desde `C:\Users\Admin0e2edd3f30\source\repos\d365fo` para hacer add, commit y push.
+- Todo cambio a una skill (SKILL.md, scripts o ejemplos) se hace SIEMPRE en `%USERPROFILE%\source\repos\d365fo\skills\<skill>\`.
+- **No existen copias de skills.** Ninguna otra carpeta (`.agents\skills`, `.github\skills` de los repos de modelos, ni soluciones como `GRW_DDF_6505\d365fo\skills`) puede tener archivos propios de skills: solo junctions que apuntan a este repositorio. Así todos leen exactamente el mismo archivo y no hay choques de versiones.
+- Si una solución necesita las skills dentro de su carpeta, enlaza la carpeta `skills` completa con **una sola junction** (así las skills nuevas aparecen solas tras el `git pull`):
+  ```powershell
+  $repo = "$env:USERPROFILE\source\repos\d365fo\skills"
+  $link = "<ruta de la solucion>\d365fo\skills"     # por ejemplo ...\GRW_DDF_6505\d365fo\skills
+  New-Item -ItemType Directory -Force (Split-Path $link) | Out-Null
+  New-Item -ItemType Junction -Path $link -Target $repo
+  ```
+- Para verificar que una ubicación es enlace y no copia: `(Get-Item "<ruta>" -Force).LinkType` debe devolver `Junction`.
+- Después de editar, ejecuta `Sync-Skill.ps1` desde `%USERPROFILE%\source\repos\d365fo` para hacer add, commit y push.
 - Si el push es rechazado por cambios remotos: `git pull --rebase` y `git push`.
-- Si se detecta una copia con diferencias, compararla contra este repositorio antes de copiar: solo se integran lineas que falten aqui; nunca sobrescribir el repositorio con una copia atrasada.
+
+### Cómo convertir una copia existente en junction
+
+1. Compara la copia contra este repositorio. Si tiene líneas que faltan aquí, intégralas en `source\repos\d365fo\skills` y publícalas con `Sync-Skill.ps1`. Nunca sobrescribas el repositorio con una copia atrasada.
+2. Respalda la copia fuera de la solución (por ejemplo, renómbrala a `skills_bak_<fecha>` en `%TEMP%`) y bórrala.
+3. Crea la junction con el bloque anterior y verifica que `LinkType` sea `Junction`.
+4. Si la carpeta copiada está versionada en el repo de la solución, quítala del control de versiones (`git rm -r --cached <ruta>`) y agrégala a su `.gitignore`, para que ese repo no vuelva a guardar una copia.
