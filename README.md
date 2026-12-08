@@ -23,6 +23,8 @@ Esta carpeta contiene las skills de Copilot/GitHub Copilot CLI para el ciclo de 
 | `d365fo-errores-encontrados` | Wiki de errores encontrados, causa raíz y solución. |
 | `d365fo-userinterface` | Extensiones de menú (AxMenuExtension) y menu items estándar de D365FO. |
 | `d365fo-escritura-archivos` | Cómo crear y editar metadatos XML en `PackagesLocalDirectory` sin que fallen las herramientas ni el terminal. |
+| `d365fo-cfdimx` | Facturación electrónica México (CFDI): catálogos SAT, clases de XML, CoC y addendas. |
+| `solutions-project` | Crear desde cero la solución (`.sln`) y el proyecto (`.rnrproj`) de un modelo. |
 
 ### Regla de trabajo
 
@@ -38,15 +40,30 @@ Esta carpeta contiene las skills de Copilot/GitHub Copilot CLI para el ciclo de 
    ```powershell
    git clone https://github.com/rvazvaz92/d365fo.git C:\Users\<usuario>\source\repos\d365fo
    ```
-2. Enlaza cada carpeta de `skills/` dentro del directorio global de skills del agente (`C:\Users\<usuario>\.agents\skills`) usando una *junction* (no copia, para que quede sincronizado con git):
+2. Enlaza cada carpeta de `skills/` dentro del directorio global de skills del agente (`%USERPROFILE%\.agents\skills`) usando una *junction* (no copia, para que quede sincronizado con git). El script puede ejecutarse varias veces: solo crea los enlaces que faltan y avisa si encuentra una copia:
    ```powershell
-   foreach ($d in Get-ChildItem "C:\Users\<usuario>\source\repos\d365fo\skills" -Directory) {
-     $link = "C:\Users\<usuario>\.agents\skills\$($d.Name)"
-     if (-not (Test-Path $link)) {
-       cmd /c mklink /J "$link" "$($d.FullName)"
+   $repo = "$env:USERPROFILE\source\repos\d365fo\skills"
+   $dest = "$env:USERPROFILE\.agents\skills"
+   New-Item -ItemType Directory -Force $dest | Out-Null
+   foreach ($d in Get-ChildItem $repo -Directory) {
+     $link = Join-Path $dest $d.Name
+     $item = Get-Item $link -Force -ErrorAction SilentlyContinue
+     if (-not $item) {
+       New-Item -ItemType Junction -Path $link -Target $d.FullName | Out-Null
+       "Enlazada: $($d.Name)"
+     }
+     elseif ($item.LinkType -ne 'Junction') {
+       Write-Warning "$($d.Name) es una COPIA, no un junction. Respáldala, bórrala y vuelve a ejecutar."
      }
    }
    ```
+   Verifica que el conteo coincida (por ejemplo `18 de 18`):
+   ```powershell
+   $skills = (Get-ChildItem $repo -Directory).Name
+   $n = (Get-ChildItem $dest -Force | Where-Object { $_.Name -in $skills -and $_.LinkType -eq 'Junction' }).Count
+   "Junctions: $n de $($skills.Count)"
+   ```
+   Las junctions se crean por carpeta: **cuando se agregue una skill nueva al repositorio, vuelve a ejecutar este paso** después del `git pull`. Para quitar un enlace usa `cmd /c rmdir "<ruta>"` (no borra el contenido del repositorio).
 3. Cuando generes o mejores una skill, edita el archivo dentro de `source\repos\d365fo\skills\<skill>\SKILL.md` y luego:
    ```powershell
    cd C:\Users\<usuario>\source\repos\d365fo
@@ -54,7 +71,8 @@ Esta carpeta contiene las skills de Copilot/GitHub Copilot CLI para el ciclo de 
    git commit -m "Actualiza skill <nombre> con nuevo aprendizaje"
    git push
    ```
-4. En cualquier otra sesión/máquina, ejecuta `git pull` dentro de `source\repos\d365fo` para traer lo último; como las skills están enlazadas por *junction*, no hace falta copiar nada más.
+   O bien usa `.\Sync-Skill.ps1 -Skill <nombre>`, que hace lo mismo. Cierra Word antes de ejecutarlo; los archivos temporales `~$*` están excluidos en `.gitignore`.
+4. En cualquier otra sesión/máquina, ejecuta `git pull` dentro de `source\repos\d365fo` para traer lo último; como las skills están enlazadas por *junction*, no hace falta copiar nada más (salvo enlazar skills nuevas, ver paso 2).
 
 # Regla Global de Trabajo para IA y Copilot
 
