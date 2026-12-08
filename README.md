@@ -12,7 +12,7 @@ Esta carpeta contiene las skills de Copilot/GitHub Copilot CLI para el ciclo de 
 | `d365fo-analisis` | Analizar historias de usuario, riesgos y mejoras. |
 | `d365fo-test-case` | Diseñar casos de prueba funcionales. |
 | `d365fo-requerimientos-vs-test-case` | Validar trazabilidad entre requerimientos y pruebas. |
-| `d365fo-proyecto-solucion` | Analizar arquitectura y solución actual del proyecto. |
+| `d365fo-proyecto-solucion` | Analizar la solución actual, registrar objetos en el `.rnrproj` y crear desde cero la solución (`.sln`) y el proyecto de un modelo. |
 | `d365fo-clases-class` | Clases X++: CoC, event handlers, SysOperation. |
 | `d365fo-tablas-tables` | Tablas, campos, EDTs, relaciones e índices. |
 | `d365fo-entidades-entities` | Data entities para integraciones y OData. |
@@ -24,7 +24,6 @@ Esta carpeta contiene las skills de Copilot/GitHub Copilot CLI para el ciclo de 
 | `d365fo-userinterface` | Extensiones de menú (AxMenuExtension) y menu items estándar de D365FO. |
 | `d365fo-escritura-archivos` | Cómo crear y editar metadatos XML en `PackagesLocalDirectory` sin que fallen las herramientas ni el terminal. |
 | `d365fo-cfdimx` | Facturación electrónica México (CFDI): catálogos SAT, clases de XML, CoC y addendas. |
-| `solutions-project` | Crear desde cero la solución (`.sln`) y el proyecto (`.rnrproj`) de un modelo. |
 
 ### Regla de trabajo
 
@@ -57,7 +56,7 @@ Esta carpeta contiene las skills de Copilot/GitHub Copilot CLI para el ciclo de 
      }
    }
    ```
-   Verifica que el conteo coincida (por ejemplo `18 de 18`):
+   Verifica que el conteo coincida (por ejemplo `17 de 17`):
    ```powershell
    $skills = (Get-ChildItem $repo -Directory).Name
    $n = (Get-ChildItem $dest -Force | Where-Object { $_.Name -in $skills -and $_.LinkType -eq 'Junction' }).Count
@@ -73,6 +72,13 @@ Esta carpeta contiene las skills de Copilot/GitHub Copilot CLI para el ciclo de 
    ```
    O bien usa `.\Sync-Skill.ps1 -Skill <nombre>`, que hace lo mismo. Cierra Word antes de ejecutarlo; los archivos temporales `~$*` están excluidos en `.gitignore`.
 4. En cualquier otra sesión/máquina, ejecuta `git pull` dentro de `source\repos\d365fo` para traer lo último; como las skills están enlazadas por *junction*, no hace falta copiar nada más (salvo enlazar skills nuevas, ver paso 2).
+5. Si una skill se elimina o se fusiona con otra, su junction queda rota en cada máquina. Después del `git pull`, quítala sin tocar el repositorio:
+   ```powershell
+   Get-ChildItem "$env:USERPROFILE\.agents\skills" -Force |
+     Where-Object { $_.LinkType -eq 'Junction' -and -not (Test-Path $_.Target) } |
+     ForEach-Object { cmd /c rmdir "$($_.FullName)"; "Junction rota eliminada: $($_.Name)" }
+   ```
+   Ejemplo: `solutions-project` se fusionó en `d365fo-proyecto-solucion` (sección "Crear solución y proyecto desde cero").
 
 # Regla Global de Trabajo para IA y Copilot
 
@@ -120,7 +126,6 @@ Las siguientes skills son consideradas obligatorias para cualquier análisis o d
 - d365fo-escritura-archivos
 - d365fo-userinterface
 - d365fo-cfdimx
-- solutions-project
 
 ## Principios de Desarrollo
 

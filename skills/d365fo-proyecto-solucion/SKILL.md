@@ -1,7 +1,7 @@
 ---
 name: d365fo-proyecto-solucion
-description: "Analiza la arquitectura y solución existente de un proyecto D365 F&O: modelos, paquetes, dependencias, artefactos, extensiones y convenciones. Úsalo para entender el estado actual antes de proponer cambios o estimar impacto."
-argument-hint: "Indica el repositorio, modelo/paquete y la pregunta sobre la solución actual"
+description: "Analiza la arquitectura y solución existente de un proyecto D365 F&O (modelos, paquetes, dependencias, artefactos, extensiones y convenciones), registra objetos en el .rnrproj y crea desde cero la solución (.sln) y el proyecto (.rnrproj) de un modelo. Úsalo para entender el estado actual antes de proponer cambios, estimar impacto o preparar el proyecto de un requerimiento."
+argument-hint: "Indica el repositorio, modelo/paquete y la pregunta sobre la solución actual, o la solución/proyecto a crear"
 ---
 
 # D365 F&O — Análisis de proyecto y solución
@@ -139,3 +139,113 @@ Repite para `es-MX`.
 - Etiquetas: AxLabelFile\<Archivo>_<idioma> con Link "Label Files\..." y <Content Include="<Archivo>.<idioma>.label.txt"> con <DependentUpon>AxLabelFile\<Archivo>_<idioma></DependentUpon>.
 - Nunca rutas fisicas anidadas ni extension .xml (error "Project node name ... is invalid", CASO-010).
 - Verificar que cada entrada del .rnrproj tenga archivo con contenido en K:\AosService\PackagesLocalDirectory\<Modelo>\<Modelo>.
+
+## Crear solución y proyecto desde cero (antes `solutions-project`)
+
+Estructura para crear una solución (`.sln`) y un proyecto de D365FO (`.rnrproj`) para un modelo que aún no los tiene, y agregarle sus objetos.
+
+### Cuándo aplica
+- Se pide crear solución y proyecto para un modelo que aún no los tiene.
+- Antes de crear, revisa si ya existen (`<repo>\<Solucion>.sln` y `<repo>\<Proyecto>\<Proyecto>.rnrproj`). Si existen, no los recrees: solo compara y registra lo que falte.
+- El registro de objetos sigue las reglas de la sección "Aportes del merge (d365fo-proyecto)" de esta skill (respaldo `.bak`, sin duplicar, orden alfabético, el objeto debe existir en disco).
+
+### Estructura en disco
+```
+<repo>\
+  <Solucion>.sln
+  <Proyecto>\
+    <Proyecto>.rnrproj
+```
+- El modelo vive en `K:\AosService\PackagesLocalDirectory\<Modelo>\<Modelo>\Ax<Tipo>\<Objeto>.xml`.
+- El nombre del proyecto no tiene que coincidir con el del modelo. La propiedad `<Model>` del `.rnrproj` es la que enlaza con el modelo real. Confirma el nombre exacto del modelo en `PackagesLocalDirectory`.
+
+### Pasos
+1. Confirma con el usuario: nombre de solución, nombre de proyecto y modelo (nombre exacto en `PackagesLocalDirectory`).
+2. Genera dos GUID nuevos: uno para el proyecto (`ProjectGuid`) y otro para la solución (`SolutionGuid`).
+3. Crea el `.rnrproj` con la plantilla de abajo.
+4. Crea el `.sln` con la plantilla de abajo. El GUID del proyecto va en mayúsculas en el `.sln` y en minúsculas en el `.rnrproj`.
+5. Lista los objetos del modelo en disco (`Ax*\*.xml`, sin la carpeta `Descriptor`) y regístralos como `<Content>` más las `<Folder>` necesarias, según la tabla "Tipos y carpetas" de esta skill.
+6. Verifica: que el `.rnrproj` sea XML válido (`[xml](Get-Content <ruta> -Raw)`) y que lo registrado coincida con lo que hay en disco, en ambos sentidos.
+7. Pide al usuario abrir o recargar la solución en Visual Studio, compilar y comprobar el Solution Explorer.
+8. Escribe los archivos en UTF-8 y no sobrescribas un proyecto existente.
+
+### Plantilla `.rnrproj`
+```xml
+<Project ToolsVersion="14.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <BuildTasksDirectory Condition=" '$(BuildTasksDirectory)' == ''">$(MSBuildProgramFiles32)\MSBuild\Microsoft\Dynamics\AX</BuildTasksDirectory>
+    <Model><Modelo></Model>
+    <TargetFrameworkVersion>v4.6</TargetFrameworkVersion>
+    <OutputPath>bin</OutputPath>
+    <SchemaVersion>2.0</SchemaVersion>
+    <GenerateCrossReferences>True</GenerateCrossReferences>
+    <RunAppCheckerRules>False</RunAppCheckerRules>
+    <LogAppcheckerDiagsAsErrors>False</LogAppcheckerDiagsAsErrors>
+    <DeployOnline>False</DeployOnline>
+    <ProjectGuid>{<guid-minusculas>}</ProjectGuid>
+    <Name><Proyecto></Name>
+    <RootNamespace><Proyecto></RootNamespace>
+    <StartupType>Class</StartupType>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|AnyCPU'">
+    <Configuration>Debug</Configuration>
+    <DBSyncInBuild>True</DBSyncInBuild>
+    <GenerateFormAdaptors>False</GenerateFormAdaptors>
+    <Company>
+    </Company>
+    <Partition>initial</Partition>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DataEntityExpandParentChildRelations>False</DataEntityExpandParentChildRelations>
+    <DataEntityUseLabelTextAsFieldName>False</DataEntityUseLabelTextAsFieldName>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
+    <DebugSymbols>true</DebugSymbols>
+    <EnableUnmanagedDebugging>false</EnableUnmanagedDebugging>
+  </PropertyGroup>
+  <ItemGroup>
+    <Folder Include="Classes\" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="AxClass\<Objeto>">
+      <SubType>Content</SubType>
+      <Name><Objeto></Name>
+      <Link>Classes\<Objeto></Link>
+    </Content>
+  </ItemGroup>
+  <Import Project="$(MSBuildBinPath)\Microsoft.Common.targets" />
+  <Import Project="$(BuildTasksDirectory)\Microsoft.Dynamics.Framework.Tools.BuildTasks.17.0.targets" />
+</Project>
+```
+Incluye en el primer `ItemGroup` solo las carpetas de los tipos que el proyecto realmente usa.
+
+### Plantilla `.sln`
+```
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.37027.9
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FC65038C-1B2F-41E1-A629-BED71D161FFF}") = "<Proyecto> (VAR) [<Modelo>]", "<Proyecto>\<Proyecto>.rnrproj", "{<GUID-MAYUSCULAS>}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{<GUID-MAYUSCULAS>}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{<GUID-MAYUSCULAS>}.Debug|Any CPU.Build.0 = Debug|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {<GUID-SOLUCION>}
+	EndGlobalSection
+EndGlobal
+```
+- `{FC65038C-1B2F-41E1-A629-BED71D161FFF}` es el tipo de proyecto de Finance and Operations. No lo cambies.
+- Si Visual Studio ya tiene abierta la solución, pide al usuario recargarla.
+
+### Ejemplo real
+Solución `GRWPRE_002_Maniobras.sln` con proyecto `GRWPRE_002_Maniobras.rnrproj` y `<Model>GRWPRE_002_Fletes</Model>`. Registra clases, tablas, extensiones de tabla, formularios, extensión de formulario, extensión de menú, menú display, privilegios, un duty ya existente en disco y etiquetas (`en-US`, `es-MX`). Los roles no se registran.
